@@ -712,13 +712,11 @@ pub fn run_with_loader(
                         }
                     }
                 }
-                Action::Resume(_) | Action::ForkResume(_) => {
-                    // Stays in the list when the agent cannot start.
-                    let source = app
-                        .get_selected_source()
-                        .unwrap_or(crate::history::model::SourceKind::Claude);
-                    match resume_config.launcher(source).check(source) {
-                        Ok(()) => EventLoopResult::Return(Some(action)),
+                Action::Resume(ref path) | Action::ForkResume(ref path) => {
+                    let conversation = app.get_selected_conversation();
+                    let fork = matches!(action, Action::ForkResume(_));
+                    match crate::prepare_resume(conversation, path, resume_config, fork) {
+                        Ok(_) => EventLoopResult::Return(Some(action)),
                         Err(e) => {
                             app.set_status_message(e.to_string());
                             EventLoopResult::Continue

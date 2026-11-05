@@ -570,6 +570,20 @@ fn resume_with_agent(
     resume_config: &config::ResumeConfig,
     fork_session: bool,
 ) -> Result<()> {
+    let resume = prepare_resume(conversation, selected_path, resume_config, fork_session)?;
+    if let Some(copy) = &resume.copy {
+        copy.apply()?;
+    }
+    run_claude_command(resume.command)
+}
+
+/// Plan and validate a launch without copying sessions or starting the agent.
+fn prepare_resume(
+    conversation: Option<&history::Conversation>,
+    selected_path: &Path,
+    resume_config: &config::ResumeConfig,
+    fork_session: bool,
+) -> Result<history::actions::Resume> {
     let source = conversation.map_or(history::model::SourceKind::Claude, |c| c.source);
     let provenance = conversation.map(|c| c.provenance).unwrap_or_default();
     let capabilities = history::actions::capabilities_of(source, provenance);
@@ -591,10 +605,8 @@ fn resume_with_agent(
     let launch = resume_config.launch(source);
     launch.launcher.check(source)?;
     let resume = adapter.resume(target, fork_session, &launch)?;
-    if let Some(copy) = &resume.copy {
-        copy.apply()?;
-    }
-    run_claude_command(resume.command)
+    resume.check()?;
+    Ok(resume)
 }
 
 fn format_debug_age(age: chrono::Duration) -> String {
@@ -611,18 +623,18 @@ fn run_claude_command(mut command: Command) -> Result<()> {
     use std::os::unix::process::CommandExt;
 
     let err = command.exec();
-    Err(AppError::ClaudeExecutionError(err.to_string()))
+    Err(AppError::AgentLaunch(err.to_string()))
 }
 
 #[cfg(not(unix))]
 fn run_claude_command(mut command: Command) -> Result<()> {
     let status = command
         .status()
-        .map_err(|e| AppError::ClaudeExecutionError(e.to_string()))?;
+        .map_err(|e| AppError::AgentLaunch(e.to_string()))?;
 
     if !status.success() {
-        return Err(AppError::ClaudeExecutionError(format!(
-            "claude CLI exited with status {}",
+        return Err(AppError::AgentLaunch(format!(
+            "agent exited with status {}",
             status
         )));
     }

@@ -230,6 +230,27 @@ pub struct Resume {
     pub command: Command,
 }
 
+impl Resume {
+    /// Validate the working directory the agent will actually use.
+    pub fn check(&self) -> Result<()> {
+        if let Some(directory) = self.command.get_current_dir() {
+            let metadata = std::fs::metadata(directory).map_err(|error| {
+                AppError::AgentLaunch(format!(
+                    "working directory {} is unavailable: {error}",
+                    directory.display()
+                ))
+            })?;
+            if !metadata.is_dir() {
+                return Err(AppError::AgentLaunch(format!(
+                    "working directory {} is not a directory",
+                    directory.display()
+                )));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Copies a Claude session (its transcript and its session directory of
 /// tool results and subagents) into another project directory.
 #[derive(Debug, Eq, PartialEq)]
@@ -276,6 +297,44 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn resume_checks_the_actual_working_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let directory = temp.path().join("worktree");
+        fs::create_dir(&directory).unwrap();
+        let mut resume = Resume {
+            copy: None,
+            command: Command::new("pi"),
+        };
+        resume.command.current_dir(&directory);
+        assert!(resume.check().is_ok());
+
+        fs::remove_dir(&directory).unwrap();
+        let error = resume.check().unwrap_err().to_string();
+        assert!(error.contains("working directory"));
+        assert!(error.contains(&directory.display().to_string()));
+        assert!(error.contains("unavailable"));
+        assert!(!error.contains("Claude"));
+
+        fs::write(&directory, "not a directory").unwrap();
+        assert!(
+            resume
+                .check()
+                .unwrap_err()
+                .to_string()
+                .contains("not a directory")
+        );
+    }
+
+    #[test]
+    fn resume_without_an_explicit_working_directory_is_allowed() {
+        let resume = Resume {
+            copy: None,
+            command: Command::new("pi"),
+        };
+        assert!(resume.check().is_ok());
+    }
 
     #[test]
     fn session_copies_bring_the_session_directory() {

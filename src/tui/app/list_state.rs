@@ -115,6 +115,11 @@ impl App {
             .map(|idx| self.conversations[idx].path.clone())
     }
 
+    pub(crate) fn get_selected_conversation(&self) -> Option<&crate::history::Conversation> {
+        self.get_selected_conversation_index()
+            .map(|index| &self.conversations[index])
+    }
+
     pub(crate) fn get_selected_source(&self) -> Option<crate::history::model::SourceKind> {
         self.get_selected_conversation_index()
             .map(|index| self.conversations[index].source)
