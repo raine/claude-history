@@ -148,14 +148,16 @@ fn resolve_resume_action(
     let project_dir = project_path.filter(|p| p.exists() && p.is_dir());
 
     let same_dir = |dir: &Path| crate::history::path::same_path(dir, conv_projects_dir);
-    if project_dir.is_none() || (fork_session && !same_dir(&cwd_projects_dir)) {
-        return Ok(ResumeAction::CopyToCurrent { cwd_projects_dir });
-    }
-
+    // Checked before the missing-project case: copying a session into the
+    // directory that already holds it would copy each file onto itself.
     if same_dir(&cwd_projects_dir) {
         return Ok(ResumeAction::Run {
             current_dir: cwd.to_path_buf(),
         });
+    }
+
+    if project_dir.is_none() || fork_session {
+        return Ok(ResumeAction::CopyToCurrent { cwd_projects_dir });
     }
 
     let project_dir = project_dir.unwrap();
@@ -1503,6 +1505,34 @@ mod tests {
                 current_dir: cwd.path().to_path_buf()
             }
         );
+    }
+
+    #[test]
+    fn resume_action_uses_cwd_when_project_path_is_gone_and_cwd_maps_to_selected_project_dir() {
+        let cwd = tempfile::tempdir().unwrap();
+        let removed_project = tempfile::tempdir().unwrap();
+        let removed_project_path = removed_project.path().to_path_buf();
+        drop(removed_project);
+        let selected_path = crate::history::get_claude_projects_dir(cwd.path())
+            .unwrap()
+            .join("12345678-1234-4234-9234-123456789abc.jsonl");
+
+        for fork_session in [false, true] {
+            let action = resolve_resume_action(
+                &selected_path,
+                Some(removed_project_path.as_path()),
+                cwd.path(),
+                fork_session,
+            )
+            .unwrap();
+
+            assert_eq!(
+                action,
+                ResumeAction::Run {
+                    current_dir: cwd.path().to_path_buf()
+                }
+            );
+        }
     }
 
     #[test]

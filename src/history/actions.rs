@@ -263,6 +263,11 @@ pub struct SessionCopy {
 
 impl SessionCopy {
     pub fn apply(&self) -> Result<()> {
+        // `fs::copy` truncates its destination before reading the source, so
+        // a copy onto the same directory would empty every file.
+        if crate::history::path::same_path(&self.from_dir, &self.to_dir) {
+            return Ok(());
+        }
         std::fs::create_dir_all(&self.to_dir).map_err(AppError::Io)?;
         let target = self.to_dir.join(self.transcript.file_name().unwrap());
         std::fs::copy(&self.transcript, &target).map_err(AppError::Io)?;
@@ -356,6 +361,30 @@ mod tests {
 
         assert!(to.join("s.jsonl").is_file());
         assert!(to.join("s/subagents/agent-1.jsonl").is_file());
+    }
+
+    #[test]
+    fn session_copy_into_its_own_directory_leaves_the_files_intact() {
+        let dir = tempfile::tempdir().unwrap();
+        let from = dir.path().join("project");
+        fs::create_dir_all(from.join("s")).unwrap();
+        fs::write(from.join("s.jsonl"), "{}\n").unwrap();
+        fs::write(from.join("s/custom-title.json"), "{}\n").unwrap();
+
+        SessionCopy {
+            transcript: from.join("s.jsonl"),
+            session_id: "s".to_owned(),
+            from_dir: from.clone(),
+            to_dir: from.clone(),
+        }
+        .apply()
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(from.join("s.jsonl")).unwrap(), "{}\n");
+        assert_eq!(
+            fs::read_to_string(from.join("s/custom-title.json")).unwrap(),
+            "{}\n"
+        );
     }
 
     fn executable(path: &Path) {
