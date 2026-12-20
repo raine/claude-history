@@ -231,7 +231,7 @@ impl AgentConversationKey {
                 &self.session_id,
                 &self.session_filename,
             ]),
-            SourceKind::Codex => {
+            SourceKind::Codex | SourceKind::OpenCode => {
                 digest_parts(["agent-codex-v1", self.source.label(), &self.session_id])
             }
         };
@@ -254,6 +254,9 @@ impl AgentConversationKey {
             SourceKind::Pi => format!("agent-pi-project-v1\0{}", self.project_dir_name),
             SourceKind::Omp => format!("agent-omp-project-v1\0{}", self.project_dir_name),
             SourceKind::Codex => format!("agent-codex-project-v1\0{}", self.project_dir_name),
+            SourceKind::OpenCode => {
+                format!("agent-opencode-project-v1\0{}", self.project_dir_name)
+            }
         };
         format!(
             "pr_{}",

@@ -406,6 +406,7 @@ pub struct ResumeConfig {
     pub pi: Option<LauncherConfig>,
     pub omp: Option<LauncherConfig>,
     pub codex: Option<AgentResumeConfig>,
+    pub opencode: Option<LauncherConfig>,
 }
 
 /// How the conversations of another agent are resumed.
@@ -470,7 +471,7 @@ impl ResumeConfig {
                 .codex
                 .as_ref()
                 .and_then(|codex| codex.default_args.as_ref()),
-            SourceKind::Pi | SourceKind::Omp => None,
+            SourceKind::Pi | SourceKind::Omp | SourceKind::OpenCode => None,
         };
         args.map(Vec::as_slice).unwrap_or(&[])
     }
@@ -484,6 +485,7 @@ impl ResumeConfig {
             SourceKind::Pi => self.pi.as_ref().and_then(|pi| pi.command.as_ref()),
             SourceKind::Omp => self.omp.as_ref().and_then(|omp| omp.command.as_ref()),
             SourceKind::Codex => self.codex.as_ref().and_then(|codex| codex.command.as_ref()),
+            SourceKind::OpenCode => self.opencode.as_ref().and_then(|oc| oc.command.as_ref()),
         };
         match command {
             Some(AgentCommand(command)) => {

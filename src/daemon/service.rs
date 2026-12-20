@@ -604,6 +604,7 @@ pub fn pass_child() -> Result<()> {
                 SourceKind::Pi,
                 SourceKind::Omp,
                 SourceKind::Codex,
+                SourceKind::OpenCode,
             ]
             .into_iter()
             .filter(|kind| request.instances.iter().any(|name| name == kind.label()))

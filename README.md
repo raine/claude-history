@@ -4,19 +4,20 @@
 
 > [!IMPORTANT]
 > Despite the name, `claude-history` also supports Codex, [Pi](https://pi.dev),
-> and [Oh My Pi](https://omp.sh/).
+> [Oh My Pi](https://omp.sh/), and [OpenCode](https://opencode.ai/).
 
 > _"This is the best thing ever thanks for this project."_ —
 > [@andrewle8](https://github.com/andrewle8)
 
 `claude-history` is a history browser for Claude Code, Codex, the [Pi coding
-agent](https://pi.dev), and [Oh My Pi (OMP)](https://omp.sh/). It searches
+agent](https://pi.dev), [Oh My Pi (OMP)](https://omp.sh/), and
+[OpenCode](https://opencode.ai/). It searches
 conversations recorded in their local project histories with a built-in terminal
 UI, then opens the selected transcript directly in the terminal with scrolling,
 search, and export capabilities.
 
-Run it from a project directory and it discovers matching Claude, Codex, Pi, and
-OMP sessions automatically.
+Run it from a project directory and it discovers matching Claude, Codex, Pi,
+OMP, and OpenCode sessions automatically.
 
 [Install](#install) · [Features](#features) · [Usage](#usage) ·
 [Configuration](#configuration) · [Changelog](CHANGELOG.md)
@@ -102,8 +103,8 @@ the preview.
 ### Pi coding-agent sessions
 
 Pi sessions work alongside other sources in every history surface. When multiple
-sources have conversations, list rows include fixed-width `CC`, `Pi`, `OMP`, or
-`CX` labels. A single-source list stays uncluttered.
+sources have conversations, list rows include fixed-width `CC`, `Pi`, `OMP`,
+`CX`, or `OC` labels. A single-source list stays uncluttered.
 
 The default Pi root is `~/.pi/agent/sessions`. Its child directories correspond
 to projects. Storage configuration follows Pi's precedence:
@@ -211,6 +212,24 @@ default_args = ["--yolo"]
 
 This runs `codex --yolo resume <thread-id>`. Claude's `[resume].default_args`
 are not passed to Codex.
+
+### OpenCode sessions
+
+OpenCode sessions are listed with the `OC` label. They come from OpenCode's
+database, `$XDG_DATA_HOME/opencode/opencode.db` (by default
+`~/.local/share/opencode/opencode.db`), which is read, never written. Sessions
+from OpenCode 2.x are supported. User and assistant text, reasoning, tool calls
+and their results, and compaction summaries appear in the viewer and in search.
+
+Subagent sessions stay out of the list unless `Ctrl+G` or `--all-kinds` lists
+them too, tagged `sub`.
+
+OpenCode actions use the OpenCode CLI:
+
+- resume runs `opencode -s <session-id>` in the session's working directory
+- delete runs `opencode session delete <session-id>`, which also deletes its
+  subagent sessions
+- fork and rename are not supported
 
 ### Delete empty transcripts
 
@@ -712,8 +731,8 @@ Configure `[resume].default_args` for arguments that should apply every time
 
 #### Starting agents through a wrapper
 
-Resume and fork run `claude`, `pi`, `omp`, or `codex` from your `PATH`, and
-Codex deletes run `codex`. If you start an agent another way, such as a mise or
+Resume and fork run `claude`, `pi`, `omp`, `codex`, or `opencode` from your
+`PATH`; Codex and OpenCode deletes run `codex` and `opencode`. If you start an agent another way, such as a mise or
 nix wrapper, a script that sets environment variables first, or a binary with a
 different name, set `command` for that agent:
 
@@ -730,6 +749,9 @@ command = ["mise", "exec", "--", "omp"]
 
 [resume.codex]
 command = ["nix", "run", "nixpkgs#codex", "--"]
+
+[resume.opencode]
+command = "~/bin/opencode-wrapper"
 ```
 
 A string is a single program and is never split on spaces. An array is a
