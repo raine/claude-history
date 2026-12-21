@@ -13,6 +13,8 @@
 //!   a change to any of these marks Codex for a listing of its own: the
 //!   state files, today's and yesterday's rollout directories, the archive
 //!   and the hot rollouts are stated.
+//! - OpenCode keeps every session in one database, so a change to it or
+//!   its write-ahead log marks OpenCode for a listing of its own.
 //!
 //! What the quick pass misses, such as a file changed outside the hot set
 //! without a new file beside it, the periodic full pass finds.
@@ -202,6 +204,32 @@ impl Codex {
     }
 }
 
+/// The OpenCode database and the stamps of its files when last compared.
+struct OpenCode {
+    db: PathBuf,
+    stamps: HashMap<PathBuf, Option<Stamp>>,
+}
+
+impl OpenCode {
+    /// The database and its write-ahead log; the `-shm` index changes on
+    /// read.
+    fn watched(&self) -> [PathBuf; 2] {
+        let mut wal = self.db.clone().into_os_string();
+        wal.push("-wal");
+        [self.db.clone(), PathBuf::from(wal)]
+    }
+
+    /// Whether a watched file changed since the last call.
+    fn changed(&mut self) -> bool {
+        let mut changed = false;
+        for path in self.watched() {
+            let current = stamp(&path);
+            changed |= self.stamps.insert(path, current) != Some(current);
+        }
+        changed
+    }
+}
+
 /// A file of the hot set.
 #[derive(Clone, Copy, Debug)]
 struct Hot {
@@ -214,6 +242,7 @@ struct Hot {
 pub struct Watcher {
     trees: Vec<(SourceKind, Tree)>,
     codex: Option<Codex>,
+    opencode: Option<OpenCode>,
     hot: HashMap<PathBuf, Hot>,
 }
 
@@ -244,6 +273,16 @@ impl Watcher {
             crate::history::omp_loader::session_root().ok(),
             codex,
         )
+        .with_opencode(crate::history::sources::opencode::db_from_env())
+    }
+
+    /// Watches the OpenCode database at `db`.
+    pub fn with_opencode(mut self, db: Option<PathBuf>) -> Self {
+        self.opencode = db.map(|db| OpenCode {
+            db,
+            stamps: HashMap::new(),
+        });
+        self
     }
 
     pub fn with_roots(
@@ -271,6 +310,7 @@ impl Watcher {
                 state_dirs,
                 stamps: HashMap::new(),
             }),
+            opencode: None,
             hot: HashMap::new(),
         }
     }
@@ -292,6 +332,9 @@ impl Watcher {
                     (path, stamp)
                 })
                 .collect();
+        }
+        if let Some(opencode) = &mut self.opencode {
+            opencode.changed();
         }
         self.hot.clear();
         for path in hot {
@@ -406,6 +449,11 @@ impl Watcher {
             }
         }
 
+        let opencode_changed = self
+            .opencode
+            .as_mut()
+            .is_some_and(|opencode| opencode.changed());
+
         let cutoff = cutoff(now);
         let mut sessions_changed = Vec::new();
         self.hot.retain(|path, hot| {
@@ -463,11 +511,13 @@ impl Watcher {
         Changes {
             targets: Targets {
                 paths: changed,
-                instances: if codex_changed {
-                    vec![SourceKind::Codex]
-                } else {
-                    Vec::new()
-                },
+                instances: [
+                    (codex_changed, SourceKind::Codex),
+                    (opencode_changed, SourceKind::OpenCode),
+                ]
+                .into_iter()
+                .filter_map(|(changed, kind)| changed.then_some(kind))
+                .collect(),
             },
         }
     }

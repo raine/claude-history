@@ -663,7 +663,9 @@ fn discover_agent_keys(
             .iter()
             .filter(|conversation| {
                 let from_cards = match conversation.source {
-                    history::model::SourceKind::Codex => true,
+                    history::model::SourceKind::Codex | history::model::SourceKind::OpenCode => {
+                        true
+                    }
                     history::model::SourceKind::Claude => {
                         history::sources::claude::sidecar(&conversation.path).is_some()
                             && workspace.is_none_or(|workspace| workspace.contains(conversation))

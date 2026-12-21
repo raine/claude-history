@@ -445,6 +445,7 @@ fn diff(base: Option<&Generation>, scan: &Scan) -> Plan {
                 SourceKind::Pi,
                 SourceKind::Omp,
                 SourceKind::Codex,
+                SourceKind::OpenCode,
             ]
             .into_iter()
             .any(|source| scan.misses(Path::new(path), source))

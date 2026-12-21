@@ -147,6 +147,7 @@ pub fn config_table(source: SourceKind) -> &'static str {
         SourceKind::Pi => "[resume.pi]",
         SourceKind::Omp => "[resume.omp]",
         SourceKind::Codex => "[resume.codex]",
+        SourceKind::OpenCode => "[resume.opencode]",
     }
 }
 

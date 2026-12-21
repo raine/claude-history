@@ -18,6 +18,7 @@ pub enum SourceKind {
     Pi,
     Omp,
     Codex,
+    OpenCode,
 }
 
 impl SourceKind {
@@ -27,6 +28,7 @@ impl SourceKind {
             Self::Pi => "pi",
             Self::Omp => "omp",
             Self::Codex => "codex",
+            Self::OpenCode => "opencode",
         }
     }
 
@@ -37,6 +39,7 @@ impl SourceKind {
             Self::Pi => "Pi",
             Self::Omp => "OMP",
             Self::Codex => "Codex",
+            Self::OpenCode => "OpenCode",
         }
     }
 
@@ -46,6 +49,7 @@ impl SourceKind {
             Self::Pi => "Pi",
             Self::Omp => "OMP",
             Self::Codex => "CX",
+            Self::OpenCode => "OC",
         }
     }
 }

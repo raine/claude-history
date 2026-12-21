@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- New: OpenCode sessions appear alongside Claude, Codex, Pi, and OMP
+  conversations with an `OC` label. Browse, search, and resume them from the
+  same list ([#42](https://github.com/raine/claude-history/issues/42))
+
 ## v0.1.83 (2026-11-04)
 
 - Fix: Unbound Ctrl and Alt shortcuts no longer insert letters into the

@@ -3,6 +3,7 @@
 
 pub mod claude;
 pub mod codex;
+pub mod opencode;
 pub mod pi;
 
 use super::adapter::{Adapter, FileId, Located, Stamp};
@@ -21,7 +22,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 /// The adapters of every configured history root, in a fixed order: Claude,
-/// Pi, OMP, Codex.
+/// Pi, OMP, Codex, OpenCode.
 #[derive(Clone, Default)]
 pub struct Registry {
     adapters: Vec<Arc<dyn Adapter>>,
@@ -37,6 +38,7 @@ impl Registry {
             omp_loader::session_root().ok(),
         )
         .with_codex(codex::home_from_env())
+        .with_opencode(opencode::db_from_env())
     }
 
     /// Adapters for a Claude `projects` directory and Pi and OMP session
@@ -63,6 +65,15 @@ impl Registry {
     pub fn with_codex(mut self, home: Option<PathBuf>) -> Self {
         if let Some(home) = home {
             self.adapters.push(Arc::new(codex::CodexAdapter::new(home)));
+        }
+        self
+    }
+
+    /// Adds the adapter of an OpenCode database.
+    pub fn with_opencode(mut self, db: Option<PathBuf>) -> Self {
+        if let Some(db) = db {
+            self.adapters
+                .push(Arc::new(opencode::OpenCodeAdapter::new(db)));
         }
         self
     }
@@ -110,6 +121,7 @@ impl Registry {
                 PathBuf::new(),
                 PathBuf::new(),
             )),
+            SourceKind::OpenCode => Arc::new(opencode::OpenCodeAdapter::new(PathBuf::new())),
         }
     }
 
