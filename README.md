@@ -950,6 +950,9 @@ daemon = false
 # Pause the daemon's embedding on battery power (default: true)
 pause_on_battery = true
 
+# Passages semantic search keeps embedded at most (default: 50000)
+max_passages = 50000
+
 EOF
 ```
 
@@ -1033,6 +1036,11 @@ Customize the keybindings for list actions. Values are key combinations like
   [Background daemon](#background-daemon).
 - `pause_on_battery` (boolean): Pause the daemon's embedding while the machine
   runs on battery power (default: true).
+- `max_passages` (integer): Passages semantic search keeps embedded at most
+  (default: 50000). Raise it when `--generate-semantic-cache` reports that your
+  history has more. Each passage takes about 1.5 KB on disk, and every write of
+  the cache replaces the whole file. The daemon embeds up to 90% of the limit,
+  newest conversations first.
 
 ### Overriding config
 

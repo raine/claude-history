@@ -10,7 +10,7 @@
 
 use crate::error::Result;
 use crate::semantic::cache::{
-    MAX_CACHE_ENTRIES, embed_chunks_with_budget_and_save, embedding_cache_key,
+    embed_chunks_with_budget_and_save, embedding_cache_key, max_cache_entries,
     read_embedding_cache_in, write_embedding_cache_in,
 };
 use crate::semantic::chunk::build_chunks_with_sources;
@@ -29,7 +29,9 @@ use std::time::{Duration, Instant};
 const PAGE: usize = 64;
 /// Passages a sweep keeps embedded at most, below the cache's capacity so
 /// that pruning the cache never drops passages the sweep embeds again.
-pub const SWEEP_CAP: usize = MAX_CACHE_ENTRIES / 10 * 9;
+fn sweep_cap(max_entries: usize) -> usize {
+    max_entries - max_entries / 10
+}
 /// Interval between writes of the cache while a job embeds; it is written
 /// when the job ends too. Each write replaces the whole matrix.
 pub const FLUSH_INTERVAL: Duration = Duration::from_secs(5 * 60);
@@ -136,6 +138,7 @@ pub fn run(job: &Job, context: Context<'_>) -> Report {
     let mut cache = read_embedding_cache_in(semantic_dir, config);
 
     // Which pages have passages to embed, newest first, up to the cap.
+    let sweep_cap = sweep_cap(max_cache_entries());
     let mut allowed: HashSet<EmbeddingKey> = HashSet::new();
     let mut pages: Vec<&[u32]> = Vec::new();
     for page in docs.chunks(PAGE) {
@@ -146,7 +149,7 @@ pub fn run(job: &Job, context: Context<'_>) -> Report {
         let mut missing = 0;
         for chunk in page_chunks(&reader, page, config) {
             let key = embedding_cache_key(&chunk.text);
-            if allowed.len() >= SWEEP_CAP && !allowed.contains(&key) {
+            if allowed.len() >= sweep_cap && !allowed.contains(&key) {
                 continue;
             }
             if allowed.insert(key) && !cache.entries.contains_key(&key) {

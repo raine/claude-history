@@ -1,9 +1,11 @@
 use crate::error::{AppError, Result};
 use crate::history::actions::{Launch, Launcher};
 use crate::search::mode::SearchMode;
+use crate::semantic::cache::DEFAULT_MAX_CACHE_ENTRIES;
 use crossterm::event::{KeyCode, KeyModifiers};
 use serde::Deserialize;
 use std::fs;
+use std::num::NonZeroU32;
 use std::path::PathBuf;
 
 /// Defines the structure of the config.toml file.
@@ -32,6 +34,8 @@ pub struct SemanticConfig {
     pub daemon: Option<bool>,
     /// Whether the background process pauses embedding on battery power.
     pub pause_on_battery: Option<bool>,
+    /// Passages the semantic cache keeps embedded at most.
+    pub max_passages: Option<NonZeroU32>,
 }
 
 impl SemanticConfig {
@@ -41,6 +45,11 @@ impl SemanticConfig {
 
     pub fn pause_on_battery(&self) -> bool {
         self.pause_on_battery.unwrap_or(true)
+    }
+
+    pub fn max_passages(&self) -> usize {
+        self.max_passages
+            .map_or(DEFAULT_MAX_CACHE_ENTRIES, |max| max.get() as usize)
     }
 }
 
@@ -178,6 +187,17 @@ semantic_search = true
         assert!(semantic.daemon());
         assert!(!semantic.pause_on_battery());
         assert!(toml::from_str::<ConfigFile>("[semantic]\ndeamon = true\n").is_err());
+    }
+
+    #[test]
+    fn semantic_max_passages_defaults_and_must_be_positive() {
+        assert_eq!(
+            SemanticConfig::default().max_passages(),
+            DEFAULT_MAX_CACHE_ENTRIES
+        );
+        let config: ConfigFile = toml::from_str("[semantic]\nmax_passages = 250000\n").unwrap();
+        assert_eq!(config.semantic.unwrap().max_passages(), 250_000);
+        assert!(toml::from_str::<ConfigFile>("[semantic]\nmax_passages = 0\n").is_err());
     }
 
     #[test]

@@ -7,10 +7,33 @@ use crate::semantic::types::{
 };
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, SystemTime};
 
-pub(crate) const MAX_CACHE_ENTRIES: usize = 50_000;
+pub(crate) const DEFAULT_MAX_CACHE_ENTRIES: usize = 50_000;
+
+static MAX_CACHE_ENTRIES: OnceLock<usize> = OnceLock::new();
+
+/// Embeddings the cache keeps at most: `max_passages` under `[semantic]`,
+/// read from the config once per process.
+pub(crate) fn max_cache_entries() -> usize {
+    *MAX_CACHE_ENTRIES.get_or_init(|| {
+        if cfg!(test) {
+            return DEFAULT_MAX_CACHE_ENTRIES;
+        }
+        crate::config::load_config()
+            .ok()
+            .and_then(|config| config.semantic)
+            .unwrap_or_default()
+            .max_passages()
+    })
+}
+
+/// Sets the limit for a process that is given it instead of reading the
+/// config. Has no effect once the limit has been used.
+pub(crate) fn set_max_cache_entries(max: usize) {
+    let _ = MAX_CACHE_ENTRIES.set(max);
+}
 
 #[cfg(test)]
 pub fn embed_chunks_with_progress_and_save(
@@ -151,7 +174,7 @@ fn save_pending_cache(
 }
 
 fn prune_cache(cache: &mut EmbeddingCache) {
-    prune_cache_to_limit(cache, MAX_CACHE_ENTRIES);
+    prune_cache_to_limit(cache, max_cache_entries());
 }
 
 fn prune_cache_to_limit(cache: &mut EmbeddingCache, max_entries: usize) {
@@ -235,7 +258,7 @@ pub fn read_embedding_cache(config: ChunkConfig) -> EmbeddingCache {
 pub(crate) fn read_embedding_cache_in(dir: &Path, config: ChunkConfig) -> EmbeddingCache {
     let path = dir.join(MATRIX_FILE);
     if let Some(cache) = read_matrix(&path, config) {
-        if cache.entries.len() > MAX_CACHE_ENTRIES {
+        if cache.entries.len() > max_cache_entries() {
             let mut cache = cache;
             prune_cache(&mut cache);
             write_embedding_cache_in(&cache, dir);
@@ -355,7 +378,7 @@ pub fn write_embedding_cache(cache: &EmbeddingCache) {
 
 /// Writes `cache` as the matrix in `dir`. Embeddings another process wrote
 /// since this one read the matrix are kept, then the result is pruned to
-/// `MAX_CACHE_ENTRIES`.
+/// `max_cache_entries()`.
 pub(crate) fn write_embedding_cache_in(cache: &EmbeddingCache, dir: &Path) {
     let Ok(_lock) = lock_cache_dir(dir) else {
         return;
