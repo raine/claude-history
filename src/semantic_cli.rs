@@ -89,7 +89,7 @@ pub fn clear_cache() -> Result<()> {
 }
 
 pub fn generate_cache(conversations: &[Conversation], local: bool) -> Result<()> {
-    use crate::semantic::cache::{MAX_CACHE_ENTRIES, embedding_cache_key, write_embedding_cache};
+    use crate::semantic::cache::{embedding_cache_key, max_cache_entries, write_embedding_cache};
     use crate::semantic::chunk::build_chunks_with_sources;
     use crate::semantic::fastembed::FastembedEmbedder;
     use crate::semantic::index::{SemanticIndexProgress, SemanticIndexRequest, SemanticIndexState};
@@ -118,9 +118,10 @@ pub fn generate_cache(conversations: &[Conversation], local: bool) -> Result<()>
         .map(|chunk| embedding_cache_key(&chunk.text))
         .collect::<std::collections::HashSet<_>>();
     let unique_chunk_count = core_keys.len();
-    if unique_chunk_count > MAX_CACHE_ENTRIES {
+    let max_entries = max_cache_entries();
+    if unique_chunk_count > max_entries {
         return Err(AppError::ConfigError(format!(
-            "semantic core has {unique_chunk_count} unique passages, exceeding the {MAX_CACHE_ENTRIES}-entry cache capacity"
+            "semantic core has {unique_chunk_count} unique passages, exceeding the {max_entries}-entry cache capacity; raise max_passages under [semantic] in the config"
         )));
     }
     if chunk_count == 0 {

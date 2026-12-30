@@ -48,6 +48,7 @@ struct EmbedRequest {
     store_root: PathBuf,
     semantic_dir: PathBuf,
     pause_on_battery: bool,
+    max_passages: usize,
 }
 
 /// What the daemon sends its pass child on stdin: the files and
@@ -464,6 +465,7 @@ impl Daemon {
             store_root: self.root.clone(),
             semantic_dir: self.semantic_dir.clone(),
             pause_on_battery: self.config.pause_on_battery(),
+            max_passages: self.config.max_passages(),
         };
         let mut stdin = child.stdin.take().expect("piped stdin");
         serde_json::to_writer(&mut stdin, &request).map_err(std::io::Error::other)?;
@@ -642,6 +644,7 @@ pub fn embed_child() -> Result<()> {
     process::lower_priority();
     let request: EmbedRequest = serde_json::from_reader(std::io::stdin().lock())
         .map_err(|error| AppError::ConfigError(format!("embedding request: {error}")))?;
+    crate::semantic::cache::set_max_cache_entries(request.max_passages);
     let mut stdout = std::io::stdout().lock();
     let mut report = |report: &Report| {
         let _ = serde_json::to_writer(&mut stdout, report);
@@ -705,13 +708,15 @@ mod tests {
             store_root: PathBuf::from("/store"),
             semantic_dir: PathBuf::from("/semantic"),
             pause_on_battery: true,
+            max_passages: 250_000,
         };
         let json = serde_json::to_string(&request).unwrap();
         let back: EmbedRequest = serde_json::from_str(&json).unwrap();
         assert_eq!(back.job, request.job);
         assert_eq!(back.store_root, request.store_root);
+        assert_eq!(back.max_passages, request.max_passages);
         let sweep: EmbedRequest = serde_json::from_str(
-            r#"{"job":{"kind":"sweep"},"store_root":"/s","semantic_dir":"/d","pause_on_battery":false}"#,
+            r#"{"job":{"kind":"sweep"},"store_root":"/s","semantic_dir":"/d","pause_on_battery":false,"max_passages":50000}"#,
         )
         .unwrap();
         assert_eq!(sweep.job, Job::Sweep);
