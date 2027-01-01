@@ -148,6 +148,13 @@ fn resolve_resume_action(
     let project_dir = project_path.filter(|p| p.exists() && p.is_dir());
 
     let same_dir = |dir: &Path| crate::history::path::same_path(dir, conv_projects_dir);
+    // The session already lives in cwd's project directory: run in place.
+    // Copying would write the transcript onto itself and truncate it.
+    if same_dir(&cwd_projects_dir) {
+        return Ok(ResumeAction::Run {
+            current_dir: cwd.to_path_buf(),
+        });
+    }
     if project_dir.is_none() || (fork_session && !same_dir(&cwd_projects_dir)) {
         return Ok(ResumeAction::CopyToCurrent { cwd_projects_dir });
     }
@@ -1477,6 +1484,36 @@ mod tests {
                 "--fork-session",
                 "--verbose"
             ]
+        );
+    }
+
+    #[test]
+    fn fork_action_runs_in_place_without_project_when_cwd_holds_session() {
+        let cwd = tempfile::tempdir().unwrap();
+        let selected_path = crate::history::get_claude_projects_dir(cwd.path())
+            .unwrap()
+            .join("12345678-1234-4234-9234-123456789abc.jsonl");
+        let action = resolve_resume_action(&selected_path, None, cwd.path(), true).unwrap();
+        assert_eq!(
+            action,
+            ResumeAction::Run {
+                current_dir: cwd.path().to_path_buf()
+            }
+        );
+    }
+
+    #[test]
+    fn resume_action_runs_in_place_without_project_when_cwd_holds_session() {
+        let cwd = tempfile::tempdir().unwrap();
+        let selected_path = crate::history::get_claude_projects_dir(cwd.path())
+            .unwrap()
+            .join("12345678-1234-4234-9234-123456789abc.jsonl");
+        let action = resolve_resume_action(&selected_path, None, cwd.path(), false).unwrap();
+        assert_eq!(
+            action,
+            ResumeAction::Run {
+                current_dir: cwd.path().to_path_buf()
+            }
         );
     }
 
