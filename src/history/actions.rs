@@ -265,11 +265,15 @@ impl SessionCopy {
     pub fn apply(&self) -> Result<()> {
         std::fs::create_dir_all(&self.to_dir).map_err(AppError::Io)?;
         let target = self.to_dir.join(self.transcript.file_name().unwrap());
+        if crate::history::path::same_path(&target, &self.transcript) {
+            return Ok(());
+        }
         std::fs::copy(&self.transcript, &target).map_err(AppError::Io)?;
 
         let session_dir = self.from_dir.join(&self.session_id);
-        if session_dir.is_dir() {
-            copy_dir_recursive(&session_dir, &self.to_dir.join(&self.session_id))?;
+        let session_target = self.to_dir.join(&self.session_id);
+        if session_dir.is_dir() && !crate::history::path::same_path(&session_dir, &session_target) {
+            copy_dir_recursive(&session_dir, &session_target)?;
         }
 
         // File history (~/.claude/file-history/<uuid>/) is global, not
@@ -297,6 +301,30 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<()> {
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn session_copy_onto_itself_keeps_the_files() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().to_path_buf();
+        let session_id = "12345678-1234-4234-9234-123456789abc".to_owned();
+        let transcript = dir.join(format!("{session_id}.jsonl"));
+        let title = dir.join(&session_id).join("custom-title.json");
+        fs::write(&transcript, "transcript").unwrap();
+        fs::create_dir(dir.join(&session_id)).unwrap();
+        fs::write(&title, "title").unwrap();
+
+        SessionCopy {
+            transcript: transcript.clone(),
+            session_id,
+            from_dir: dir.clone(),
+            to_dir: dir,
+        }
+        .apply()
+        .unwrap();
+
+        assert_eq!(fs::read_to_string(transcript).unwrap(), "transcript");
+        assert_eq!(fs::read_to_string(title).unwrap(), "title");
+    }
 
     #[test]
     fn resume_checks_the_actual_working_directory() {
